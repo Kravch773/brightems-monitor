@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.venv/
+venv/
+env/
+
+# PyInstaller build outputs
+build/
+dist/
+*.spec
+*.exe
+
+# Logs & local user config/data (never commit!)
+*.log
+config.json
+history.json
+energy.json
+log.txt
+*.csv
+.env

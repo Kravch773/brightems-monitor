@@ -1,0 +1,5 @@
+PySide6>=6.6
+paho-mqtt>=2.0
+requests>=2.31
+bleak>=0.22
+Pillow>=10.0
