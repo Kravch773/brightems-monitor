@@ -2294,14 +2294,34 @@ class MainWindow(QMainWindow):
         QApplication.quit()
 
 
+def _load_app_icon():
+    bases = []
+    if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
+        bases.append(sys._MEIPASS)
+    bases.append(os.path.dirname(os.path.abspath(__file__)))
+    for b in bases:
+        p = os.path.join(b, "icon.ico")
+        if os.path.exists(p):
+            ic = QIcon(p)
+            if not ic.isNull():
+                return ic
+    return make_tray_icon(100, style="battery")
+
+
 def main():
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("BrightEMS.Monitor.v2")
+        except Exception:
+            pass
     app = QApplication(sys.argv)
     app.setApplicationName(f"{core.APP_NAME} v{core.APP_VERSION}")
     app.setQuitOnLastWindowClosed(False)
-    ico_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "icon.ico")
-    if os.path.exists(ico_path):
-        app.setWindowIcon(QIcon(ico_path))
-    _w = MainWindow()
+    app_ico = _load_app_icon()
+    app.setWindowIcon(app_ico)
+    w = MainWindow()
+    w.setWindowIcon(app_ico)
     sys.exit(app.exec())
 
 

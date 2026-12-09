@@ -18,6 +18,7 @@ echo [3/4] Сборка exe (PyInstaller)...
 python -m PyInstaller --noconfirm --onefile --windowed ^
   --name "BrightEMS-Monitor-v2" ^
   --icon icon.ico ^
+  --add-data "icon.ico;." ^
   --collect-submodules paho ^
   --collect-all bleak ^
   --collect-all winrt ^
