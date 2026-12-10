@@ -410,12 +410,12 @@ class TaskbarPill(QWidget):
             f2 = QFont("Segoe UI", max(8, fs - 1), QFont.Normal)
             fm2 = QFontMetrics(f2)
             tw = max(fm1.horizontalAdvance(top), fm2.horizontalAdvance(bot))
-            h = max(34, fm1.height() + fm2.height() + 8)
+            h = max(34, fm1.height() + fm2.height() + 6)
         else:
             tw = fm1.horizontalAdvance(top)
-            h = max(30, fm1.height() + 12)
-        # Место слева под иконку батареи (28px) + отступы
-        w = 34 + tw + 14
+            h = max(30, fm1.height() + 10)
+        # Симметричные отступы: 11px слева + батарея (22.4px) + зазор 7px + текст + 11px справа
+        w = int(round(11.0 + 22.4 + 7.0 + tw + 11.0))
         if self.size() != QSize(w, h):
             self.setFixedSize(w, h)
 
@@ -506,8 +506,9 @@ class TaskbarPill(QWidget):
         p.setBrush(bg)
         p.drawRoundedRect(rect, 9, 9)
 
-        # Мини-иконка батареи слева
-        bx, by, bw, bh = 9.0, (h - 13.0) / 2.0, 19.0, 13.0
+        # Мини-иконка батареи слева (оптически по центру высоты)
+        pad_x = 11.0
+        bx, by, bw, bh = pad_x, (h - 13.0) / 2.0, 19.0, 13.0
         p.setPen(QPen(col, 1.5))
         p.setBrush(Qt.NoBrush)
         p.drawRoundedRect(QRectF(bx, by, bw, bh), 2.8, 2.8)
@@ -537,25 +538,28 @@ class TaskbarPill(QWidget):
             p.setPen(QPen(QColor(0, 0, 0, 140), 0.7))
             p.drawPath(bolt)
 
-        # Текст: процент заряда + остаток времени
+        # Текст: процент заряда + остаток времени (симметрично по горизонтали и cap-height по вертикали)
         th = get_theme(self.cfg)
         fg_main = QColor("#ffffff") if (self.on_battery or self.cfg.get("theme") != "light") else QColor(th["fg"])
         fg_sub = QColor("#fca5a5") if self.on_battery else QColor(th["sub"])
 
         fs = int(self.cfg.get("taskbar_font_size", 10))
         top, bot = self._format_texts()
-        tx = 34.0
+        tx = pad_x + 22.4 + 7.0
         if bot:
             p.setPen(fg_main)
             p.setFont(QFont("Segoe UI", fs, QFont.DemiBold))
-            p.drawText(QRectF(tx, 2, w - tx - 8, h * 0.52), Qt.AlignLeft | Qt.AlignVCenter, top)
+            p.drawText(QRectF(tx, 2.0, w - tx - pad_x, h * 0.48), Qt.AlignLeft | Qt.AlignVCenter, top)
             p.setPen(fg_sub)
             p.setFont(QFont("Segoe UI", max(8, fs - 1), QFont.Normal))
-            p.drawText(QRectF(tx, h * 0.46, w - tx - 8, h * 0.50), Qt.AlignLeft | Qt.AlignVCenter, bot)
+            p.drawText(QRectF(tx, h * 0.48, w - tx - pad_x, h * 0.48), Qt.AlignLeft | Qt.AlignVCenter, bot)
         else:
+            f1 = QFont("Segoe UI", fs, QFont.DemiBold)
+            fm1 = QFontMetrics(f1)
             p.setPen(fg_main)
-            p.setFont(QFont("Segoe UI", fs, QFont.DemiBold))
-            p.drawText(QRectF(tx, 0, w - tx - 8, h), Qt.AlignLeft | Qt.AlignVCenter, top)
+            p.setFont(f1)
+            baseline_y = (h + fm1.capHeight()) / 2.0
+            p.drawText(QPointF(tx, baseline_y), top)
 
         p.end()
 
