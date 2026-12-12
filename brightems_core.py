@@ -72,6 +72,16 @@ def set_log_listener(fn):
 def log(msg):
     ts = time.strftime("%H:%M:%S")
     try:
+        # Авто-ротация log.txt при превышении 512 КБ (оставляем последние ~200 КБ)
+        if os.path.exists(LOG_PATH) and os.path.getsize(LOG_PATH) > 512 * 1024:
+            with open(LOG_PATH, "rb") as rf:
+                rf.seek(-200 * 1024, os.SEEK_END)
+                tail = rf.read()
+            nl = tail.find(b"\n")
+            if nl != -1:
+                tail = tail[nl + 1:]
+            with open(LOG_PATH, "wb") as wf:
+                wf.write(tail)
         with open(LOG_PATH, "a", encoding="utf-8") as f:
             f.write(f"{time.strftime('%Y-%m-%d')} {ts}  {msg}\n")
     except Exception:

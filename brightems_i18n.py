@@ -68,6 +68,11 @@ STRINGS = {
     "st_online_ble":    {"uk": "Онлайн · Bluetooth",             "ru": "Онлайн · Bluetooth",             "en": "Online · Bluetooth"},
     "st_reconnecting":  {"uk": "Перепідключення…",               "ru": "Переподключение…",               "en": "Reconnecting…"},
     "st_station_off":   {"uk": "Станція офлайн у хмарі",         "ru": "Станция оффлайн в облаке",       "en": "Station offline in cloud"},
+    "banner_station_off": {
+        "uk": "⚠ Станція офлайн у хмарі (немає Wi-Fi на станції) — живих даних немає, показані застарілі!",
+        "ru": "⚠ Станция оффлайн в облаке (нет Wi-Fi на станции) — живых данных нет, показаны устаревшие!",
+        "en": "⚠ Station is offline in cloud (no Wi-Fi on station) — no live data, values may be stale!",
+    },
     "st_broker_deny":   {"uk": "Відмова брокера: {rc}",          "ru": "Отказ брокера: {rc}",            "en": "Broker rejected: {rc}"},
     "st_refresh_mqtt":  {"uk": "Оновлення MQTT-токена…",         "ru": "Обновление MQTT-токена…",        "en": "Refreshing MQTT token…"},
     "st_refresh_tok":   {"uk": "Оновлення токена…",              "ru": "Обновление токена…",             "en": "Refreshing token…"},

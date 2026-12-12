@@ -95,6 +95,7 @@ class Monitor(QObject):
         self._last = {}
         self._last_frame_ts = 0
         self._got_frame = False
+        self._station_cloud_online = True
 
     def _ensure_session(self):
         mode = self.cfg.get("auth_mode", "email")
@@ -144,6 +145,10 @@ class Monitor(QObject):
         if not chosen and self._mac:
             chosen = {"mac": self._mac, "name": self.cfg.get("station_name") or "Fossibot F3600 Pro", "product": ""}
         if chosen:
+            if chosen.get("mqtt_state") is not None:
+                self._station_cloud_online = bool(chosen.get("mqtt_state"))
+                if not self._station_cloud_online:
+                    core.log(f"station {self._mac} is OFFLINE in cloud (mqtt_state=0)")
             self.device_info.emit(chosen)
 
     def _connect_cloud(self):
@@ -163,7 +168,8 @@ class Monitor(QObject):
             raise RuntimeError(tr("err_no_mac"))
 
         transport = c_cfg.get("transport", "websockets")
-        cid = "app_" + uuid.uuid4().hex[:12]
+        # Важно: EMQX Sydpower требует префикс client_ (12 hex); app_* банится через 1 сек!
+        cid = "client_" + uuid.uuid4().hex[:12]
         try:
             client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=cid, transport=transport)
         except Exception:
@@ -175,7 +181,7 @@ class Monitor(QObject):
             client.tls_set(cert_reqs=ssl.CERT_NONE)
             client.tls_insecure_set(True)
 
-        client.username_pw_set(self._token, None)
+        client.username_pw_set(self._token, "")
         client.on_connect = self._on_connect
         client.on_disconnect = self._on_disconnect
         client.on_message = self._on_message
@@ -204,7 +210,10 @@ class Monitor(QObject):
         core.log(f"mqtt connected OK, subscribe {self._mac}/*")
         for sub in ("device/response/client/+", "device/response/state"):
             c.subscribe(f"{self._mac}/{sub}", 0)
-        self.status.emit(tr("st_online_cloud"), True, "cloud")
+        if not self._station_cloud_online:
+            self.status.emit(tr("st_station_off"), False, "cloud")
+        else:
+            self.status.emit(tr("st_online_cloud"), True, "cloud")
         self.force_poll()
 
     def _on_disconnect(self, _c, _u, *a):
@@ -244,8 +253,12 @@ class Monitor(QObject):
         if msg.topic.endswith("/device/response/state"):
             b = msg.payload[:1]
             if b == b"0":
+                self._station_cloud_online = False
+                core.log("station state=0 (offline in cloud)")
                 self.status.emit(tr("st_station_off"), False, "cloud")
             elif b == b"1":
+                self._station_cloud_online = True
+                core.log("station state=1 (online in cloud)")
                 self.status.emit(tr("st_online_cloud"), True, "cloud")
             return
 
@@ -257,6 +270,24 @@ class Monitor(QObject):
             return
 
         m = core.decode(*fr)
+        is_retained = bool(getattr(msg, "retain", False))
+        if is_retained:
+            # Retained-кадр на брокере может быть старым (до отключения Wi-Fi/света).
+            # Не засчитываем его как свежий ответ в _last_frame_ts и не портим счётчик/события,
+            # если станция офлайн в облаке (mqtt_state=0).
+            if not self._station_cloud_online:
+                core.log(
+                    f"retained frame ignored as stale (station mqtt_state=0): "
+                    f"SOC={m.get('soc')}% out={m.get('output_power_total')}W"
+                )
+                self.status.emit(tr("st_station_off"), False, "cloud")
+                return
+            m["_retained"] = True
+            self._last = m
+            self.updated.emit(m)
+            return
+
+        self._station_cloud_online = True
         self._handle_decoded_metrics(m, "cloud")
 
     def _detect_events(self, m):
@@ -1182,7 +1213,7 @@ class MainWindow(QMainWindow):
         self.history = core.load_history()
         self.energy = core.EnergyTracker(self.history.get("events", []))
         self.monitor = None
-        self.outage_since = None
+        self.outage_since = self._restore_active_outage_since()
         self._last_metrics = {}
         self._dev_meta = {}
         self._online = False
@@ -1206,6 +1237,19 @@ class MainWindow(QMainWindow):
         self.start_monitor()
         if not self.cfg.get("start_minimized", False):
             self.show()
+
+    def _restore_active_outage_since(self):
+        """Если последнее событие в истории — незакрытое outage_start (<48ч назад), восстанавливаем таймер."""
+        for ev in self.history.get("events", []):
+            t = ev.get("type")
+            if t == "outage_end":
+                return None
+            if t == "outage_start":
+                ep = ev.get("epoch")
+                if ep and (time.time() - float(ep) < 48 * 3600):
+                    return float(ep)
+                return None
+        return None
 
     def _apply_window_flags(self):
         flags = self.windowFlags()
@@ -1822,6 +1866,14 @@ class MainWindow(QMainWindow):
                 f"background:{th['card']}; color:{th['sub']}; border:1px solid {th['border']};"
                 f" padding:5px 12px; border-radius:12px; font-weight:600;"
             )
+            if text == tr("st_station_off"):
+                self.banner.setStyleSheet(
+                    "background:#b45309; color:#ffffff; padding:9px 14px; border-radius:12px; font-weight:700;"
+                )
+                self.banner.setText(tr("banner_station_off"))
+                self.banner.setVisible(True)
+                self.pill.online = False
+                self.pill.update()
 
     def _tick_banner(self):
         if self._last_metrics:
@@ -1893,7 +1945,9 @@ class MainWindow(QMainWindow):
     # ---- Оновлення дашборда, графіка, лічильника, трею та панелі завдань ----
     def on_update(self, m):
         self._last_metrics = m
-        self.energy.feed(m, self.cfg)
+        is_retained = bool(m.get("_retained", False))
+        if not is_retained:
+            self.energy.feed(m, self.cfg)
         self._refresh_energy_and_heatmap_ui()
 
         uw = tr("unit_w")

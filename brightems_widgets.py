@@ -489,7 +489,11 @@ class TaskbarPill(QWidget):
         col = soc_color(self.soc, self.on_battery, low_thr, crit_thr)
 
         alpha = int(round(255 * max(50, min(100, int(self.cfg.get("taskbar_opacity", 95)))) / 100.0))
-        if self.on_battery:
+        if not self.online:
+            th = get_theme(self.cfg)
+            bg = QColor(42, 34, 18, alpha)
+            border_col = QColor("#d97706")
+        elif self.on_battery:
             bg = QColor(48, 16, 20, alpha)
             border_col = QColor("#ef4444")
         elif self.soc is not None and self.soc <= low_thr:
